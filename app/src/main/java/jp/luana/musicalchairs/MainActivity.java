@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
     private Button clearSoundsButton;
 
     // Sound pads
-    private static final int PADS = 8;
+    private static final int PADS = 4;
     private static final int RECORD_PERMISSION = 2;
     private static final String[] PAD_COLORS = {"#E91E63", "#8E24AA", "#3949AB", "#039BE5",
             "#00897B", "#7CB342", "#FB8C00", "#6D4C41"};
@@ -269,6 +269,13 @@ public class MainActivity extends Activity {
         return t;
     }
 
+    // Shrinks the words to fit the box (Android 8 and later; older phones keep the size given)
+    private void fitText(TextView t, int minSp, int maxSp) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            t.setAutoSizeTextTypeUniformWithConfiguration(minSp, maxSp, 2, TypedValue.COMPLEX_UNIT_SP);
+        }
+    }
+
     private Button button(String label, float sp) {
         Button b = new Button(this);
         b.setText(label);
@@ -316,21 +323,28 @@ public class MainActivity extends Activity {
 
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(28), dp(20), dp(20));
+        root.setPadding(dp(20), dp(12), dp(20), dp(20));
         scroll.addView(root);
 
-        bigText = text(64, true);
+        // The top area keeps the same size whatever it says, so the buttons below never move;
+        // the words shrink to fit instead
+        bigText = text(48, true);
+        fitText(bigText, 20, 48);
         root.addView(bigText, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(130)));
 
-        subText = text(28, true);
-        root.addView(subText);
+        subText = text(24, true);
+        subText.setMaxLines(1);
+        fitText(subText, 12, 24);
+        root.addView(subText, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(36)));
 
         songText = text(15, false);
+        songText.setSingleLine(true);
+        songText.setEllipsize(android.text.TextUtils.TruncateAt.END);
         songText.setPadding(0, dp(8), 0, dp(4));
         root.addView(songText);
 
@@ -410,7 +424,7 @@ public class MainActivity extends Activity {
         padModes.addView(padOneShotButton, new LinearLayout.LayoutParams(0, dp(52), 1));
         padModes.addView(padHoldButton, new LinearLayout.LayoutParams(0, dp(52), 1));
         root.addView(padModes);
-        for (int r = 0; r < 2; r++) {
+        for (int r = 0; r < PADS / 4; r++) {
             LinearLayout line = new LinearLayout(this);
             line.setOrientation(LinearLayout.HORIZONTAL);
             for (int c = 0; c < 4; c++) {
@@ -667,13 +681,11 @@ public class MainActivity extends Activity {
     private void updateUi() {
         setKeepAlive(state == State.PLAYING || state == State.STOPPED);
         int bg;
-        bigText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 64);
         switch (state) {
             case PLAYING:
                 if (switchMode) {
                     bg = Color.parseColor(SONG_COLORS[songIndex % SONG_COLORS.length]);
                     bigText.setText(songTitle(songs.get(songIndex)));
-                    bigText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 48);
                 } else {
                     bg = COLOR_PLAY;
                     bigText.setText("🎵 Walk! 🎵");
