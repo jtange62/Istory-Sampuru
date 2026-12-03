@@ -104,6 +104,7 @@ public class MainActivity extends Activity {
     private TextView timeText;
     private boolean userSeeking = false;
     private Button mainButton;
+    private Button stopPauseButton;
     private Button chairsButton;
     private Button switchButton;
     private LinearLayout minRow;
@@ -365,10 +366,20 @@ public class MainActivity extends Activity {
         markRow.addView(unmarkButton, new LinearLayout.LayoutParams(0, dp(52), 1));
         root.addView(markRow);
 
+        LinearLayout mainRow = new LinearLayout(this);
+        mainRow.setOrientation(LinearLayout.HORIZONTAL);
         mainButton = button("Start", 30);
         mainButton.setOnClickListener(v -> onMainButton());
-        root.addView(mainButton, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(96)));
+        mainRow.addView(mainButton, new LinearLayout.LayoutParams(0, dp(96), 2));
+        // During the automatic stop: pause the countdown, or carry it on after a pause
+        stopPauseButton = button("⏸ Pause", 22);
+        stopPauseButton.setOnClickListener(v -> {
+            if (state == State.STOPPED) pauseGame();
+            else if (state == State.PAUSED) resumeGame();
+        });
+        mainRow.addView(stopPauseButton, new LinearLayout.LayoutParams(0, dp(96), 1));
+        root.addView(mainRow, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -468,6 +479,9 @@ public class MainActivity extends Activity {
                 handler.removeCallbacks(tickRunnable);
                 countdown = restTime;
                 if (autoRestart) handler.postDelayed(tickRunnable, 1000);
+                updateUi();
+            } else if (state == State.PAUSED && pausedFrom == State.STOPPED) {
+                countdown = restTime;
                 updateUi();
             }
         });
@@ -678,8 +692,14 @@ public class MainActivity extends Activity {
             case PAUSED:
                 bg = COLOR_PAUSE;
                 bigText.setText("Paused");
-                subText.setText("");
-                mainButton.setText("Resume");
+                if (pausedFrom == State.STOPPED && autoNext()) {
+                    // Paused during the automatic stop: start the music now, or let the countdown carry on
+                    subText.setText((switchMode ? "Next song in " : "Music in ") + countdown + " (paused)");
+                    mainButton.setText("Play now");
+                } else {
+                    subText.setText("");
+                    mainButton.setText("Resume");
+                }
                 break;
             default:
                 bg = COLOR_IDLE;
@@ -688,6 +708,10 @@ public class MainActivity extends Activity {
                         : switchMode && songs.size() < 2 ? "Choose 2 or more songs" : "");
                 mainButton.setText("Start");
         }
+        boolean autoStop = autoNext() && (state == State.STOPPED
+                || (state == State.PAUSED && pausedFrom == State.STOPPED));
+        stopPauseButton.setVisibility(autoStop ? View.VISIBLE : View.GONE);
+        stopPauseButton.setText(state == State.PAUSED ? "▶ Resume" : "⏸ Pause");
         root.setBackgroundColor(bg);
         getWindow().getDecorView().setBackgroundColor(bg);
         songText.setText(songs.isEmpty() ? "No music chosen"
@@ -741,7 +765,15 @@ public class MainActivity extends Activity {
         switch (state) {
             case IDLE: startPlaying(); break;
             case PLAYING: pauseGame(); break;
-            case PAUSED: resumeGame(); break;
+            case PAUSED:
+                if (pausedFrom == State.STOPPED && autoNext()) {
+                    // "Play now" while the automatic stop is paused
+                    state = State.STOPPED;
+                    startPlaying();
+                } else {
+                    resumeGame();
+                }
+                break;
             case STOPPED: startPlaying(); break;
         }
     }
