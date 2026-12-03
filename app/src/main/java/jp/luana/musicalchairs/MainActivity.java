@@ -331,10 +331,10 @@ public class MainActivity extends Activity {
 
         // The top area keeps the same size whatever it says, so the buttons below never move;
         // the words shrink to fit instead
-        bigText = text(40, true);
-        fitText(bigText, 18, 40);
+        bigText = text(32, true);
+        fitText(bigText, 16, 32);
         root.addView(bigText, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(100)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(80)));
 
         subText = text(24, true);
         subText.setMaxLines(1);
