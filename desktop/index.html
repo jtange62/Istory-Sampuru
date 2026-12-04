@@ -96,6 +96,54 @@
     font-size: 15px; opacity: 0; transition: opacity 0.3s; pointer-events: none;
   }
   #toast.show { opacity: 1; }
+
+  /* ---------- Sample editor ---------- */
+  #editor {
+    --pad: #E91E63;
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 14px 18px 16px;
+    background: #263238;
+    user-select: none;
+  }
+  #editor button {
+    height: 40px; padding: 0 14px; font-size: 15px;
+    background: rgba(255, 255, 255, 0.12); color: #fff;
+  }
+  #editor button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.24); }
+  #editor button:disabled { opacity: 0.35; cursor: default; }
+  #editor button.on { background: #fff; color: #222; }
+  #editor button.primary { background: var(--pad); font-weight: bold; }
+  #editor button.primary:hover:not(:disabled) { filter: brightness(1.15); background: var(--pad); }
+  .ed-top { display: flex; align-items: center; gap: 8px; }
+  .ed-swatch { width: 18px; height: 18px; border-radius: 4px; background: var(--pad); }
+  #edTitle { font-size: 20px; font-weight: bold; }
+  #edInfo { font-size: 14px; opacity: 0.65; margin-left: 6px; }
+  .ed-gap { flex: 1; }
+  #edWaveWrap {
+    position: relative; flex: 1; min-height: 180px;
+    border-radius: 8px; overflow: hidden; background: #1f2a2f;
+  }
+  #edWave { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+  #edFlash {
+    position: absolute; left: 50%; top: 34px; transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.75); padding: 6px 14px; border-radius: 14px;
+    font-size: 14px; opacity: 0; transition: opacity 0.25s; pointer-events: none;
+  }
+  #edFlash.show { opacity: 1; }
+  #edOverview { width: 100%; height: 44px; border-radius: 6px; cursor: pointer; touch-action: none; }
+  .ed-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ed-bar #edPlay { width: 104px; font-weight: bold; }
+  .ed-group { display: flex; gap: 4px; }
+  .ed-group button { padding: 0 12px; }
+  .ed-read { display: flex; gap: 16px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .ed-read span { opacity: 0.6; margin-right: 4px; }
+  .ed-read b { display: inline-block; min-width: 54px; }
+  .ed-tools { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+  .ed-tools .ed-group-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.55; }
+  .ed-panel { display: flex; flex-direction: column; gap: 6px; }
+  #edMarkedLabel { font-size: 13px; opacity: 0.8; }
+  .ed-help { font-size: 12px; opacity: 0.55; }
 </style>
 </head>
 <body>
@@ -149,8 +197,82 @@
   </div>
 </div>
 <div id="toast"></div>
+<div id="editor" hidden>
+  <div class="ed-top">
+    <div class="ed-swatch"></div>
+    <div id="edTitle"></div>
+    <div id="edInfo"></div>
+    <div class="ed-gap"></div>
+    <button id="edUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
+    <button id="edRedo" title="Redo (Ctrl+Y)">↷ Redo</button>
+    <button id="edCancel" title="Close without saving (Esc)">Cancel</button>
+    <button id="edSave" class="primary" title="Save (Ctrl+S)">✓ Save</button>
+  </div>
+  <div id="edWaveWrap">
+    <canvas id="edWave"></canvas>
+    <div id="edFlash"></div>
+  </div>
+  <canvas id="edOverview" title="Drag to move around when zoomed in"></canvas>
+  <div class="ed-bar">
+    <button id="edPlay" title="Play the marked part (Space)">▶ Play</button>
+    <button id="edLoop" title="Play the marked part over and over">🔁 Loop</button>
+    <div class="ed-group">
+      <button id="edZoomOut" title="Zoom out (−)">−</button>
+      <button id="edZoomIn" title="Zoom in (+)">+</button>
+      <button id="edZoomSel" title="Zoom to the marked part">Zoom to mark</button>
+      <button id="edZoomFit" title="Show the whole sound">Fit</button>
+    </div>
+    <button id="edSnap" title="Markers jump to where the wave crosses the middle line, so cuts don't click">🧲 Snap</button>
+    <div class="ed-gap"></div>
+    <div class="ed-read">
+      <div><span>Start</span><b id="edStart"></b></div>
+      <div><span>End</span><b id="edEnd"></b></div>
+      <div><span>Length</span><b id="edLen"></b></div>
+      <div><span>Peak</span><b id="edPeak"></b></div>
+    </div>
+  </div>
+  <div class="ed-tools">
+    <div class="ed-panel">
+      <div class="ed-group-label">Mark</div>
+      <div class="ed-group">
+        <button id="edAll" title="Mark the whole sound (Ctrl+A)">All</button>
+        <button id="edCrop" title="Keep only the marked part">✂ Trim to mark</button>
+        <button id="edCut" title="Take the marked part out (Delete)">Cut out</button>
+        <button id="edSilence" title="Make the marked part silent">Silence</button>
+      </div>
+    </div>
+    <div class="ed-panel">
+      <div class="ed-group-label">Shape</div>
+      <div class="ed-group">
+        <button id="edFadeIn" title="Fade the marked part in">◢ Fade in</button>
+        <button id="edFadeOut" title="Fade the marked part out">◣ Fade out</button>
+        <button id="edReverse" title="Play the marked part backwards">⇄ Reverse</button>
+      </div>
+    </div>
+    <div class="ed-panel">
+      <div class="ed-group-label">Volume</div>
+      <div class="ed-group">
+        <button id="edQuieter" title="Half as loud">🔉 Quieter</button>
+        <button id="edLouder" title="Twice as loud">🔊 Louder</button>
+        <button id="edNormalize" title="As loud as it can go without distorting">Max</button>
+      </div>
+    </div>
+    <div class="ed-panel">
+      <div class="ed-group-label">Pitch</div>
+      <div class="ed-group">
+        <button id="edPitchDown" title="One step lower (and slower)">▼ Lower</button>
+        <button id="edPitchUp" title="One step higher (and faster)">▲ Higher</button>
+      </div>
+    </div>
+  </div>
+  <div class="ed-bar">
+    <div id="edMarkedLabel"></div>
+    <div class="ed-help">· Changes apply to the marked part. Drag on the wave to mark a part, drag the yellow S/E flags to adjust, click to play from a spot, scroll to zoom, Shift+scroll to move.</div>
+  </div>
+</div>
 <script src="highlights.js"></script>
 <script src="pads.js"></script>
+<script src="editor.js"></script>
 <script src="renderer.js"></script>
 </body>
 </html>

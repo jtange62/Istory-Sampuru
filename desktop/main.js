@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -84,11 +84,44 @@ ipcMain.handle('pad-menu', async (_e, n) => {
     type: 'question',
     title: 'Sound pad',
     message: `Sound pad ${n}`,
-    buttons: ['Record again', 'Delete', 'Cancel'],
-    defaultId: 2,
-    cancelId: 2,
+    buttons: ['Edit sound', 'Record again', 'Delete', 'Cancel'],
+    defaultId: 0,
+    cancelId: 3,
   });
-  return ['record', 'delete', null][result.response];
+  return ['edit', 'record', 'delete', null][result.response];
+});
+
+ipcMain.handle('confirm-discard', async () => {
+  const result = await dialog.showMessageBox(win, {
+    type: 'question',
+    title: 'Sound editor',
+    message: 'Close without saving?',
+    detail: 'Your changes to this sound will be lost.',
+    buttons: ['Close without saving', 'Keep editing'],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  return result.response === 0;
+});
+
+// The sound editor wants a wide window; it goes back to how it was afterwards
+let boundsBeforeEditor = null;
+ipcMain.on('editor-window', (_e, on) => {
+  if (!win || win.isMaximized() || win.isFullScreen()) return;
+  if (on && !boundsBeforeEditor) {
+    const b = win.getBounds();
+    const area = screen.getDisplayMatching(b).workArea;
+    const width = Math.min(area.width, Math.max(b.width, 1000));
+    const height = Math.min(area.height, Math.max(b.height, 700));
+    if (width === b.width && height === b.height) return;
+    boundsBeforeEditor = b;
+    const x = Math.max(area.x, Math.min(b.x - Math.round((width - b.width) / 2), area.x + area.width - width));
+    const y = Math.max(area.y, Math.min(b.y, area.y + area.height - height));
+    win.setBounds({ x, y, width, height }, true);
+  } else if (!on && boundsBeforeEditor) {
+    win.setBounds(boundsBeforeEditor, true);
+    boundsBeforeEditor = null;
+  }
 });
 
 ipcMain.handle('file-url', (_e, p) => pathToFileURL(p).href);

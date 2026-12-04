@@ -151,6 +151,7 @@ function buildUi() {
     if (e.target.tagName === 'BUTTON') e.preventDefault();
   });
   document.addEventListener('keydown', (e) => {
+    if (Editor.isOpen()) return;  // the sound editor has its own keys
     if (e.repeat || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (e.code === 'Space') {
       e.preventDefault();
@@ -161,6 +162,7 @@ function buildUi() {
     }
   });
   document.addEventListener('keyup', (e) => {
+    if (Editor.isOpen()) return;
     if (/^[1-8]$/.test(e.key)) padUp(+e.key - 1);
   });
 
@@ -542,6 +544,7 @@ function resetToDefaults() {
   $('auto').checked = autoRestart;
   showSounds();
   cancelRecording();
+  Editor.close();
   for (let i = 0; i < Pads.COUNT; i++) stopGate(i);
   pads = [];
   editingPads = false;
@@ -615,7 +618,7 @@ function showPads() {
   $('pads').classList.toggle('editing', editingPads);
   $('editPads').textContent = editingPads ? '✓ Done editing' : '✏️ Edit pads';
   $('padsHint').textContent = editingPads
-    ? 'Tap a pad to record it again or delete it.'
+    ? 'Tap a pad to edit its sound, record it again or delete it.'
     : 'Tap 🎙 to record, tap again to stop. '
       + (padMode === 'gate' ? 'Pads play only while you hold them.' : 'A tap plays the whole sound.')
       + ' Keys 1–8 play the pads.';
@@ -675,7 +678,9 @@ async function padMenu(i) {
   const choice = await window.desktop.padMenu(i + 1);
   padMenuOpen = false;
   if (recording || !pads[i]) return;
-  if (choice === 'record') {
+  if (choice === 'edit') {
+    editPad(i);
+  } else if (choice === 'record') {
     startRecording(i);
   } else if (choice === 'delete') {
     stopGate(i);
@@ -683,6 +688,38 @@ async function padMenu(i) {
     window.desktop.padDelete(i);
     showPads();
   }
+}
+
+// Opens the sound editor for a pad; saving replaces the pad's sound
+function editPad(i) {
+  if (!pads[i]) return;
+  stopGate(i);
+  const buf = pads[i];
+  Editor.open({
+    title: `Sound pad ${i + 1}`,
+    color: PAD_COLORS[i],
+    ctx: padAudio,
+    samples: toMono(buf),
+    rate: buf.sampleRate,
+    onSave: async (samples) => {
+      if (!samples.length) {
+        toast('That sound was empty, so it was not saved.');
+        return;
+      }
+      const ctx = padAudio();
+      const edited = ctx.createBuffer(1, samples.length, buf.sampleRate);
+      edited.copyToChannel(samples, 0);
+      pads[i] = edited;
+      showPads();
+      try {
+        await window.desktop.padSave(i, Pads.wav(samples, buf.sampleRate));
+        toast('Sound saved');
+      } catch (e) {
+        console.error('Saving edited pad', e);
+        toast("Couldn't save that sound. Please try again.", 3000);
+      }
+    },
+  });
 }
 
 async function startRecording(i) {

@@ -12,4 +12,6 @@ contextBridge.exposeInMainWorld('desktop', {
   padDelete: (i) => ipcRenderer.invoke('pad-delete', i),
   padsClear: () => ipcRenderer.invoke('pads-clear'),
   padMenu: (n) => ipcRenderer.invoke('pad-menu', n),
+  confirmDiscard: () => ipcRenderer.invoke('confirm-discard'),
+  editorWindow: (on) => ipcRenderer.send('editor-window', on),
 });
