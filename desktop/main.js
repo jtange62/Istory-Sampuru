@@ -91,6 +91,19 @@ ipcMain.handle('confirm-delete-pad', async (_e, name) => {
   return result.response === 0;
 });
 
+ipcMain.handle('confirm', async (_e, message, detail, ok) => {
+  const result = await dialog.showMessageBox(win, {
+    type: 'question',
+    title: app.getName(),
+    message: String(message),
+    detail: String(detail || ''),
+    buttons: [String(ok || 'OK'), 'Cancel'],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  return result.response === 0;
+});
+
 ipcMain.handle('confirm-discard', async () => {
   const result = await dialog.showMessageBox(win, {
     type: 'question',

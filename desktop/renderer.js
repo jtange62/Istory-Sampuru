@@ -719,6 +719,10 @@ function editPad(i) {
     ctx: padAudio,
     samples: toMono(buf),
     rate: buf.sampleRate,
+    padIndex: i,
+    padColors: PAD_COLORS,
+    padsFilled: () => Array.from({ length: Pads.COUNT }, (_, p) => !!pads[p]),
+    onSlices: (start, sounds) => putSlicesOnPads(start, sounds, buf.sampleRate),
     onRecord: () => { if (!recording) startRecording(i); },
     onDelete: () => deletePad(i),
     onSave: async (samples) => {
@@ -740,6 +744,33 @@ function editPad(i) {
       }
     },
   });
+}
+
+// Each slice from the sound editor goes on its own pad, starting at pad `start`
+async function putSlicesOnPads(start, sounds, rate) {
+  const ctx = padAudio();
+  sounds.forEach((s, k) => {
+    const p = start + k;
+    stopGate(p);
+    const buf = ctx.createBuffer(1, s.length, rate);
+    buf.copyToChannel(s, 0);
+    pads[p] = buf;
+  });
+  editingPads = false;
+  showPads();
+  // Flash the pads that got slices
+  sounds.forEach((_, k) => {
+    const b = $('pads').children[start + k];
+    setTimeout(() => { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 180); }, k * 90);
+  });
+  try {
+    for (let k = 0; k < sounds.length; k++) await window.desktop.padSave(start + k, Pads.wav(sounds[k], rate));
+    const n = sounds.length;
+    toast(n > 1 ? `Slices are on pads ${start + 1}–${start + n}` : `Slice is on pad ${start + 1}`, 2500);
+  } catch (e) {
+    console.error('Saving slices', e);
+    toast("Couldn't save the slices. Please try again.", 3000);
+  }
 }
 
 async function startRecording(i) {

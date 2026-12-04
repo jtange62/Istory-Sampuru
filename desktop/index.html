@@ -147,6 +147,26 @@
   .ed-panel { display: flex; flex-direction: column; gap: 6px; }
   #edMarkedLabel { font-size: 13px; opacity: 0.8; }
   .ed-help { font-size: 12px; opacity: 0.55; }
+  .ed-tabs { display: flex; margin-left: 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.25); padding: 3px; }
+  #editor .ed-tabs button { height: 34px; background: transparent; }
+  #editor .ed-tabs button.on { background: #fff; color: #222; font-weight: bold; }
+  .ed-sens { display: flex; align-items: center; gap: 6px; font-size: 12px; opacity: 0.85; padding: 0 6px; }
+  .ed-sens input { width: 110px; accent-color: #FFD54F; }
+  #edEditTools { display: flex; flex-direction: column; gap: 10px; }
+  #edSliceTools { display: flex; flex-direction: column; gap: 12px; }
+  .ed-send { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  #edChips { display: grid; grid-template-columns: repeat(8, 64px); gap: 6px; }
+  #editor .ed-chip {
+    position: relative; height: 54px; padding: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; line-height: 1.1;
+    background: rgba(255, 255, 255, 0.08); border: 2px solid transparent;
+  }
+  #editor .ed-chip small { font-size: 10px; opacity: 0.75; }
+  #editor .ed-chip b { font-size: 16px; }
+  #editor .ed-chip i { position: absolute; bottom: -1px; font-size: 9px; font-style: normal; background: rgba(0,0,0,0.55); border-radius: 4px; padding: 0 4px; }
+  #editor .ed-chip.start { border-color: #fff; }
+  #editor .ed-chip.gets:hover { filter: brightness(1.15); }
+  #edSend { height: 54px; padding: 0 22px; font-size: 16px; }
 </style>
 </head>
 <body>
@@ -205,12 +225,16 @@
     <div class="ed-swatch"></div>
     <div id="edTitle"></div>
     <div id="edInfo"></div>
+    <div class="ed-tabs">
+      <button id="edModeEdit" title="Trim, fade, reverse and change the sound">〰 Edit</button>
+      <button id="edModeSlice" title="Cut the sound into pieces and put each on its own pad">✂ Slice</button>
+    </div>
     <div class="ed-gap"></div>
-    <button id="edRecord" title="Record a new sound for this pad">🎙 Record again</button>
-    <button id="edDelete" title="Remove this pad's sound">🗑 Delete</button>
-    <div style="width: 10px"></div>
-    <button id="edUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
-    <button id="edRedo" title="Redo (Ctrl+Y)">↷ Redo</button>
+    <button id="edRecord" title="Record a new sound for this pad">🎙 Re-record</button>
+    <button id="edDelete" title="Delete this pad's sound">🗑</button>
+    <div style="width: 6px"></div>
+    <button id="edUndo" title="Undo (Ctrl+Z)">↶</button>
+    <button id="edRedo" title="Redo (Ctrl+Y)">↷</button>
     <button id="edCancel" title="Close without saving (Esc)">Cancel</button>
     <button id="edSave" class="primary" title="Save (Ctrl+S)">✓ Save</button>
   </div>
@@ -231,12 +255,13 @@
     <button id="edSnap" title="Markers jump to where the wave crosses the middle line, so cuts don't click">🧲 Snap</button>
     <div class="ed-gap"></div>
     <div class="ed-read">
-      <div><span>Start</span><b id="edStart"></b></div>
+      <div><span id="edStartLabel">Start</span><b id="edStart"></b></div>
       <div><span>End</span><b id="edEnd"></b></div>
       <div><span>Length</span><b id="edLen"></b></div>
       <div><span>Peak</span><b id="edPeak"></b></div>
     </div>
   </div>
+  <div id="edEditTools">
   <div class="ed-tools">
     <div class="ed-panel">
       <div class="ed-group-label">Mark</div>
@@ -274,6 +299,41 @@
   <div class="ed-bar">
     <div id="edMarkedLabel"></div>
     <div class="ed-help">· Changes apply to the marked part. Drag on the wave to mark a part, drag the yellow S/E flags to adjust, click to play from a spot, scroll to zoom, Shift+scroll to move.</div>
+  </div>
+  </div>
+  <div id="edSliceTools" hidden>
+    <div class="ed-tools">
+      <div class="ed-panel">
+        <div class="ed-group-label">Find slices</div>
+        <div class="ed-group">
+          <button id="edHits" title="Slice just before each hit, clap or word">🥁 By hits</button>
+          <label class="ed-sens" title="More sensitive finds quieter hits">Fewer<input id="edSens" type="range" min="0" max="1" step="0.05">More</label>
+        </div>
+      </div>
+      <div class="ed-panel">
+        <div class="ed-group-label">Equal pieces</div>
+        <div class="ed-group">
+          <button id="edEqual2">2</button><button id="edEqual4">4</button><button id="edEqual8">8</button>
+        </div>
+      </div>
+      <div class="ed-panel">
+        <div class="ed-group-label">Adjust · <span id="edSliceCount"></span></div>
+        <div class="ed-group">
+          <button id="edPlayWhole" title="Play the whole sound; press S on each hit to slice there">▶ Play all</button>
+          <button id="edMerge" title="Join the chosen slice with the one before it (Delete)">⤝ Join with previous</button>
+          <button id="edClearCuts" title="Remove all the slices">Clear</button>
+        </div>
+      </div>
+    </div>
+    <div class="ed-send">
+      <div class="ed-panel">
+        <div class="ed-group-label">Put on pads</div>
+        <div id="edChips"></div>
+        <div class="ed-help" id="edFitNote"></div>
+      </div>
+      <button id="edSend" class="primary"></button>
+    </div>
+    <div class="ed-help">Click a slice to hear it (or keys 1–8, ← →). Double-click the wave to add a slice line, drag a line to move it, right-click a line to remove it. Press S during “Play all” to slice in time with the sound.</div>
   </div>
 </div>
 <script src="highlights.js"></script>
