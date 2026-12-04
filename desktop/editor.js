@@ -78,6 +78,18 @@ const Editor = (() => {
     el('edCancel').onclick = cancel;
     el('edSave').onclick = save;
     el('edUndo').onclick = doUndo;
+    el('edRecord').onclick = async () => {
+      if (changed && !(await window.desktop.confirmDiscard())) return;
+      const o = opts;
+      close();
+      o.onRecord();
+    };
+    el('edDelete').onclick = async () => {
+      if (!(await window.desktop.confirmDeletePad(opts.title))) return;
+      const o = opts;
+      close();
+      o.onDelete();
+    };
     el('edRedo').onclick = doRedo;
     el('edPlay').onclick = () => (player ? stop() : play());
     el('edLoop').onclick = () => {

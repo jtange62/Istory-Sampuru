@@ -80,7 +80,9 @@
   #mySoundsRow button { height: 40px; padding: 0 14px; font-size: 15px; }
   #pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   #padModeRow button { height: 40px; font-size: 15px; }
-  .pad { height: 64px; font-size: 24px; font-weight: bold; color: #fff; touch-action: none; user-select: none; transition: filter 0.1s, transform 0.1s; }
+  .pad { position: relative; overflow: hidden; height: 64px; font-size: 24px; font-weight: bold; color: #fff; touch-action: none; user-select: none; transition: filter 0.1s, transform 0.1s; }
+  .pad .padWave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .pad .padLabel { position: relative; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); pointer-events: none; }
   .pad.empty { background: rgba(255, 255, 255, 0.18); }
   .pad.empty:hover { background: rgba(255, 255, 255, 0.3); }
   .pad.rec { background: #D50000; font-size: 18px; animation: pulse 1s infinite; }
@@ -105,9 +107,10 @@
     padding: 14px 18px 16px;
     background: #263238;
     user-select: none;
+    overflow-y: auto;
   }
   #editor button {
-    height: 40px; padding: 0 14px; font-size: 15px;
+    height: 40px; padding: 0 14px; font-size: 15px; white-space: nowrap;
     background: rgba(255, 255, 255, 0.12); color: #fff;
   }
   #editor button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.24); }
@@ -115,10 +118,10 @@
   #editor button.on { background: #fff; color: #222; }
   #editor button.primary { background: var(--pad); font-weight: bold; }
   #editor button.primary:hover:not(:disabled) { filter: brightness(1.15); background: var(--pad); }
-  .ed-top { display: flex; align-items: center; gap: 8px; }
+  .ed-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .ed-swatch { width: 18px; height: 18px; border-radius: 4px; background: var(--pad); }
-  #edTitle { font-size: 20px; font-weight: bold; }
-  #edInfo { font-size: 14px; opacity: 0.65; margin-left: 6px; }
+  #edTitle { font-size: 20px; font-weight: bold; white-space: nowrap; }
+  #edInfo { font-size: 14px; opacity: 0.65; margin-left: 6px; white-space: nowrap; }
   .ed-gap { flex: 1; }
   #edWaveWrap {
     position: relative; flex: 1; min-height: 180px;
@@ -168,7 +171,7 @@
     <button id="padHold">✋ Hold</button>
   </div>
   <div id="pads"></div>
-  <div class="row" id="editRow"><button id="editPads">✏️ Edit pads</button></div>
+  <div class="row" id="editRow"><button id="editPads">✏️ Edit sounds</button></div>
   <div id="padsHint" class="center"></div>
   <h2>Settings</h2>
   <div class="modes">
@@ -203,6 +206,9 @@
     <div id="edTitle"></div>
     <div id="edInfo"></div>
     <div class="ed-gap"></div>
+    <button id="edRecord" title="Record a new sound for this pad">🎙 Record again</button>
+    <button id="edDelete" title="Remove this pad's sound">🗑 Delete</button>
+    <div style="width: 10px"></div>
     <button id="edUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
     <button id="edRedo" title="Redo (Ctrl+Y)">↷ Redo</button>
     <button id="edCancel" title="Close without saving (Esc)">Cancel</button>

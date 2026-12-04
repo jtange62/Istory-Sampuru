@@ -560,8 +560,8 @@ function resetToDefaults() {
 const PAD_COLORS = ['#E91E63', '#8E24AA', '#3949AB', '#039BE5', '#00897B', '#7CB342', '#FB8C00', '#6D4C41'];
 let pads = [];          // AudioBuffer for each pad, undefined while the pad is empty
 let recording = null;   // the pad being recorded: { pad, starting, stream, recorder, started, saving, cancelled }
-let padMenuOpen = false;
-let editingPads = false;  // "Edit pads" is on: a tap opens the pad's menu instead of playing it
+let editingPads = false;  // "Edit sounds" is on: a tap opens the sound editor instead of playing it
+let padWavesDrawn = [];   // which sound each pad's little waveform was drawn from
 let gateSounds = [];      // the sound playing on each gate pad while it is held
 let padCtx = null;
 
@@ -576,14 +576,16 @@ function buildPads() {
   for (let i = 0; i < Pads.COUNT; i++) {
     const b = document.createElement('button');
     b.className = 'pad';
+    b.innerHTML = '<canvas class="padWave"></canvas><span class="padLabel"></span>';
     // Sounds play the moment the pad is pressed (and gate pads stop when it's let go)
     b.addEventListener('pointerdown', (e) => {
       if (e.button === 0) padDown(i);
     });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => padUp(i));
+    // Right-click opens the sound editor
     b.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      padMenu(i);
+      if (pads[i] && !recording) editPad(i);
     });
     grid.append(b);
   }
@@ -591,6 +593,7 @@ function buildPads() {
     editingPads = !editingPads;
     showPads();
   };
+  window.addEventListener('resize', showPads);  // redraw the little waveforms at the new size
   $('padOneShot').onclick = () => setPadMode('oneshot');
   $('padHold').onclick = () => setPadMode('gate');
   showPads();
@@ -609,17 +612,18 @@ function showPads() {
     b.classList.toggle('rec', !!rec);
     b.classList.toggle('empty', !rec && !pads[i]);
     b.style.backgroundColor = !rec && pads[i] ? PAD_COLORS[i] : '';
-    b.textContent = rec
+    b.querySelector('.padLabel').textContent = rec
       ? (rec.starting ? '…' : rec.saving ? 'Saving…' : '● ' + Math.floor((Date.now() - rec.started) / 1000) + 's')
       : pads[i] ? String(i + 1) : '🎙';
+    drawPadWave(b.querySelector('.padWave'), i, rec ? null : pads[i]);
   });
   $('padOneShot').classList.toggle('on', padMode !== 'gate');
   $('padHold').classList.toggle('on', padMode === 'gate');
   $('pads').classList.toggle('editing', editingPads);
-  $('editPads').textContent = editingPads ? '✓ Done editing' : '✏️ Edit pads';
+  $('editPads').textContent = editingPads ? '✓ Done editing' : '✏️ Edit sounds';
   $('padsHint').textContent = editingPads
-    ? 'Tap a pad to edit its sound, record it again or delete it.'
-    : 'Tap 🎙 to record, tap again to stop. '
+    ? 'Tap a pad to see its waveform and edit it, record it again or delete it.'
+    : 'Tap 🎙 to record, tap again to stop. Right-click a pad to edit its sound. '
       + (padMode === 'gate' ? 'Pads play only while you hold them.' : 'A tap plays the whole sound.')
       + ' Keys 1–8 play the pads.';
 }
@@ -627,7 +631,7 @@ function showPads() {
 // A pad (or number key) pressed: open its menu while editing, else play / record / stop recording
 function padDown(i) {
   if (editingPads && pads[i] && !recording) {
-    padMenu(i);
+    editPad(i);
     return;
   }
   if (recording) {
@@ -672,22 +676,36 @@ function stopGate(i) {
   sound.src.stop(t + 0.02);
 }
 
-async function padMenu(i) {
-  if (padMenuOpen || recording || !pads[i]) return;
-  padMenuOpen = true;
-  const choice = await window.desktop.padMenu(i + 1);
-  padMenuOpen = false;
-  if (recording || !pads[i]) return;
-  if (choice === 'edit') {
-    editPad(i);
-  } else if (choice === 'record') {
-    startRecording(i);
-  } else if (choice === 'delete') {
-    stopGate(i);
-    pads[i] = undefined;
-    window.desktop.padDelete(i);
-    showPads();
+// The little waveform drawn faintly across each pad
+function drawPadWave(c, i, buf) {
+  const w = c.clientWidth, h = c.clientHeight;
+  const dpr = window.devicePixelRatio || 1;
+  const key = buf ? buf : null;
+  if (padWavesDrawn[i] === key && c.width === Math.round(w * dpr)) return;
+  padWavesDrawn[i] = key;
+  c.width = Math.round(w * dpr);
+  c.height = Math.round(h * dpr);
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  if (!buf || !w) return;
+  const data = buf.getChannelData(0);
+  const per = data.length / c.width;
+  const mid = c.height / 2, amp = c.height / 2 - 4 * dpr;
+  g.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  for (let x = 0; x < c.width; x++) {
+    let peak = 0;
+    const end = Math.min(data.length, Math.floor((x + 1) * per));
+    for (let j = Math.floor(x * per); j < end; j++) peak = Math.max(peak, Math.abs(data[j]));
+    const y = Math.max(dpr, peak * amp);
+    g.fillRect(x, mid - y, 1, y * 2);
   }
+}
+
+function deletePad(i) {
+  stopGate(i);
+  pads[i] = undefined;
+  window.desktop.padDelete(i);
+  showPads();
 }
 
 // Opens the sound editor for a pad; saving replaces the pad's sound
@@ -701,6 +719,8 @@ function editPad(i) {
     ctx: padAudio,
     samples: toMono(buf),
     rate: buf.sampleRate,
+    onRecord: () => { if (!recording) startRecording(i); },
+    onDelete: () => deletePad(i),
     onSave: async (samples) => {
       if (!samples.length) {
         toast('That sound was empty, so it was not saved.');
