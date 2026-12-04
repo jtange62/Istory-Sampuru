@@ -28,11 +28,11 @@ jobs:
         run: |
           if ($env:LAB -eq 'true') {
             # Its own name and ID, so it keeps its own settings apart from the classroom app
-            npx electron-builder --win portable "--config.appId=jp.luana.musicalchairs.lab" "--config.productName=Musical Chairs Lab" "--config.extraMetadata.productName=Musical Chairs Lab" '--config.win.artifactName=MusicalChairsLab-${version}.exe'
+            npx electron-builder --win portable "--config.appId=jp.luana.istorysampuru.lab" "--config.productName=Istory Sampuru Lab" "--config.extraMetadata.productName=Istory Sampuru Lab" '--config.win.artifactName=IstorySampuruLab-${version}.exe'
           } else {
             npm run dist
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.LAB == 'true' && 'MusicalChairsLab-windows' || 'MusicalChairs-windows' }}
+          name: ${{ env.LAB == 'true' && 'IstorySampuruLab-windows' || 'IstorySampuru-windows' }}
           path: desktop/dist/*.exe

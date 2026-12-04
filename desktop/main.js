@@ -21,7 +21,7 @@ function createWindow() {
       backgroundThrottling: false,
     },
   });
-  // The title bar shows the app's name, so a Lab build says "Musical Chairs Lab"
+  // The title bar shows the app's name, so a Lab build says "Istory Sampuru Lab"
   win.on('page-title-updated', (e) => e.preventDefault());
   win.setTitle(app.getName());
   win.loadFile(path.join(__dirname, 'index.html'));

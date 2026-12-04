@@ -11,15 +11,15 @@ android {
     def lab = System.getenv('LAB') == 'true'
 
     defaultConfig {
-        applicationId lab ? 'jp.luana.musicalchairs.lab' : 'jp.luana.musicalchairs'
+        applicationId lab ? 'jp.luana.istorysampuru.lab' : 'jp.luana.istorysampuru'
         manifestPlaceholders = [
-            appLabel: lab ? 'Lab: Musical Chairs' : 'Musical Chairs',
+            appLabel: lab ? 'Lab: Istory Sampuru' : 'Istory Sampuru',
             appIcon : lab ? '@android:drawable/ic_media_ff' : '@android:drawable/ic_media_play',
         ]
         minSdk 24
         targetSdk 34
-        versionCode 5
-        versionName '1.4'
+        versionCode 1
+        versionName '1.0'
     }
 
     // Sign every build with the same key so new APKs install over old ones.
@@ -30,7 +30,7 @@ android {
             debug {
                 storeFile keystore
                 storePassword System.getenv('KEYSTORE_PASSWORD')
-                keyAlias 'musicalchairs'
+                keyAlias 'istorysampuru'
                 keyPassword System.getenv('KEYSTORE_PASSWORD')
             }
         }

@@ -715,7 +715,7 @@ public class MainActivity extends Activity {
                 break;
             default:
                 bg = COLOR_IDLE;
-                bigText.setText("Musical\nChairs");
+                bigText.setText("Istory\nSampuru");
                 subText.setText(songs.isEmpty() ? "Choose music to begin"
                         : switchMode && songs.size() < 2 ? "Choose 2 or more songs" : "");
                 mainButton.setText("Start");

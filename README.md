@@ -1,4 +1,4 @@
-# Musical Chairs (Android)
+# Istory Sampuru (Android)
 
 Plays your music, stops it at a random moment (big red STOP screen + beep),
 waits a set number of seconds, then starts the music again by itself.
@@ -8,14 +8,14 @@ waits a set number of seconds, then starts the music again by itself.
 | | Classroom version | Lab version |
 |---|---|---|
 | Made from | the `main` branch | any other branch (one per experiment) |
-| App name | **Musical Chairs** | **Lab: Musical Chairs** (Android), **Musical Chairs Lab** (Windows) |
-| Download | [Releases page](https://github.com/jtange62/Musical-Chairs/releases) (permanent, no sign-in) | that branch's run in the **Actions** tab (sign in; kept for 90 days) |
+| App name | **Istory Sampuru** | **Lab: Istory Sampuru** (Android), **Istory Sampuru Lab** (Windows) |
+| Download | [Releases page](https://github.com/jtange62/Istory-Sampuru/releases) (permanent, no sign-in) | that branch's run in the **Actions** tab (sign in; kept for 90 days) |
 
 - The two are separate apps: both can be installed on the same tablet or PC, and
   each has its own music list and settings. Trying an experiment never touches
   the classroom app.
 - **New experiment:** make a branch (e.g. `feelings-mode`) and push it. GitHub
-  builds `MusicalChairsLab-apk` and `MusicalChairsLab-windows` for it.
+  builds `IstorySampuruLab-apk` and `IstorySampuruLab-windows` for it.
 - **Experiment worked out:** merge the branch into `main`, then publish a release.
 - **Publish a release:** bump the version (`versionCode`/`versionName` in
   `app/build.gradle`, `version` in `desktop/package.json`), then push a tag
@@ -53,8 +53,8 @@ runs; Reset clears them.
 1. Create a new repository on github.com and upload everything in this folder
    (keep the hidden `.github` folder).
 2. Open the repo's **Actions** tab → "Build APK" runs automatically (~3 min).
-3. Open the finished run → download **MusicalChairs-apk** → unzip → `app-debug.apk`.
-   (Or get the classroom version from the [Releases page](https://github.com/jtange62/Musical-Chairs/releases).)
+3. Open the finished run → download **IstorySampuru-apk** → unzip → `app-debug.apk`.
+   (Or get the classroom version from the [Releases page](https://github.com/jtange62/Istory-Sampuru/releases).)
 
 ## Option B: Android Studio
 Open this folder in Android Studio → Build → Build App Bundle(s)/APK(s) → Build APK(s).
@@ -78,11 +78,11 @@ Choose 2 or more songs. "Stop between songs" sets how long the beep + STOP
 screen lasts before the next song (0 = fade straight over).
 
 ## Get the .exe from GitHub
-Download it from the [Releases page](https://github.com/jtange62/Musical-Chairs/releases)
+Download it from the [Releases page](https://github.com/jtange62/Istory-Sampuru/releases)
 and run it (no install needed; Windows may warn because it's unsigned — click
 "More info" → "Run anyway"). Builds of each push are also in the **Actions** tab.
 
 ## Run or build it yourself
 Needs Node.js. In the `desktop` folder:
 - `npm install`, then `npm start` to run it
-- `npm run dist` to build `dist/MusicalChairs-<version>.exe`
+- `npm run dist` to build `dist/IstorySampuru-<version>.exe`

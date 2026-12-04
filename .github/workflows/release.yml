@@ -24,15 +24,15 @@ jobs:
           merge-multiple: true
       - name: Name the files
         run: |
-          mv out/*.apk "out/MusicalChairs-${GITHUB_REF_NAME}.apk"
-          mv out/*.exe "out/MusicalChairs-${GITHUB_REF_NAME}.exe"
+          mv out/*.apk "out/IstorySampuru-${GITHUB_REF_NAME}.apk"
+          mv out/*.exe "out/IstorySampuru-${GITHUB_REF_NAME}.exe"
           ls -l out
       - uses: softprops/action-gh-release@v2
         with:
-          name: Musical Chairs ${{ github.ref_name }}
+          name: Istory Sampuru ${{ github.ref_name }}
           files: out/*
           body: |
-            The classroom version of Musical Chairs.
+            The classroom version of Istory Sampuru.
 
             - **Android:** download the `.apk` below on the tablet or phone, tap it, and allow installing when asked. It installs over the old version and keeps your music and settings.
             - **Windows:** download the `.exe` below and run it (no install needed). If Windows warns, click "More info" → "Run anyway".

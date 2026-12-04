@@ -313,7 +313,7 @@ function updateUi() {
       break;
     default:
       bg = COLOR_IDLE;
-      bigText.textContent = 'Musical\nChairs';
+      bigText.textContent = 'Istory\nSampuru';
       subText.textContent = songs.length === 0 ? 'Choose music to begin'
         : mode === 'switch' && songs.length < 2 ? 'Choose 2 or more songs' : '';
       mainButton.textContent = 'Start';

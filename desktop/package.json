@@ -1,7 +1,7 @@
 {
-  "name": "musical-chairs",
-  "productName": "Musical Chairs",
-  "version": "1.4.0",
+  "name": "istory-sampuru",
+  "productName": "Istory Sampuru",
+  "version": "1.0.0",
   "description": "Plays your music and stops it at a random moment.",
   "main": "main.js",
   "scripts": {
@@ -9,7 +9,7 @@
     "dist": "electron-builder --win portable"
   },
   "build": {
-    "appId": "jp.luana.musicalchairs",
+    "appId": "jp.luana.istorysampuru",
     "files": [
       "main.js",
       "preload.js",
@@ -20,7 +20,7 @@
       "assets/icon.png"
     ],
     "win": {
-      "artifactName": "MusicalChairs-${version}.exe",
+      "artifactName": "IstorySampuru-${version}.exe",
       "icon": "assets/icon.png"
     },
     "directories": {
