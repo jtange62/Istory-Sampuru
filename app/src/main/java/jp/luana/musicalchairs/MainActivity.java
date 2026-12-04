@@ -133,17 +133,19 @@ public class MainActivity extends Activity {
     // Sound pads
     private static final int PADS = 4;
     private static final int RECORD_PERMISSION = 2;
-    private static final String[] PAD_COLORS = {"#E91E63", "#8E24AA", "#3949AB", "#039BE5",
+    private static final int EDIT_PAD = 44;
+    static final String[] PAD_COLORS = {"#E91E63", "#8E24AA", "#3949AB", "#039BE5",
             "#00897B", "#7CB342", "#FB8C00", "#6D4C41"};
     private final Button[] padButtons = new Button[PADS];
     private final int[] padSounds = new int[PADS];  // SoundPool sound for each pad, 0 = empty pad
+    private final PadWave[] padWaves = new PadWave[PADS];  // the little waveform drawn on each pad
     private SoundPool soundPool;
     private int pendingRecordPad = -1;  // pad to record once the microphone is allowed
     private boolean padHold = false;  // true: pads play only while held (gate); false: one-shot
     private Button padOneShotButton;
     private Button padHoldButton;
     private final int[] padStreams = new int[PADS];       // the sound playing on each gate pad while held
-    private boolean editingPads = false;  // "Edit pads" is on: a tap opens the pad's menu instead
+    private boolean editingPads = false;  // "Edit sounds" is on: a tap opens the sound editor instead
     private Button editPadsButton;
     private TextView padsHint;
 
@@ -962,7 +964,19 @@ public class MainActivity extends Activity {
     // ---------- Sound pads ----------
 
     private File padFile(int i) {
-        return new File(new File(getFilesDir(), "pads"), "pad" + (i + 1) + ".wav");
+        return Samples.padFile(this, i);
+    }
+
+    // (Re)loads a pad's sound and waveform from its file
+    private void loadPad(int i) {
+        stopGate(i);
+        if (padSounds[i] != 0) soundPool.unload(padSounds[i]);
+        padSounds[i] = 0;
+        padWaves[i] = null;
+        File f = padFile(i);
+        if (!f.exists()) return;
+        padSounds[i] = soundPool.load(f.getPath(), 1);
+        padWaves[i] = PadWave.of(f, dp(10), dp(14));
     }
 
     private void setUpPads() {
@@ -973,10 +987,7 @@ public class MainActivity extends Activity {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build())
                 .build();
-        for (int i = 0; i < PADS; i++) {
-            File f = padFile(i);
-            if (f.exists()) padSounds[i] = soundPool.load(f.getPath(), 1);
-        }
+        for (int i = 0; i < PADS; i++) loadPad(i);
         showPads();
     }
 
@@ -997,15 +1008,16 @@ public class MainActivity extends Activity {
             }
             padButtons[i].setBackgroundTintList(ColorStateList.valueOf(color));
             padButtons[i].setText(label);
+            padButtons[i].setForeground(rec == null && padSounds[i] != 0 ? padWaves[i] : null);
             padButtons[i].setAlpha(editingPads ? 0.7f : 1f);
         }
         padOneShotButton.setAlpha(padHold ? 0.5f : 1f);
         padOneShotButton.setTypeface(padHold ? Typeface.DEFAULT : Typeface.DEFAULT_BOLD);
         padHoldButton.setAlpha(padHold ? 1f : 0.5f);
         padHoldButton.setTypeface(padHold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-        editPadsButton.setText(editingPads ? "✓ Done editing" : "✏️ Edit pads");
+        editPadsButton.setText(editingPads ? "✓ Done editing" : "✏️ Edit sounds");
         padsHint.setText(editingPads
-                ? "Tap a pad to record it again or delete it."
+                ? "Tap a pad to see its waveform and edit or slice it."
                 : "Tap 🎙 to record, tap again to stop. "
                     + (padHold ? "Pads play only while you hold them." : "A tap plays the whole sound."));
     }
@@ -1020,7 +1032,7 @@ public class MainActivity extends Activity {
     // A pad touched: open its menu while editing, else play / record / stop recording
     private void padDown(int i) {
         if (editingPads && padSounds[i] != 0 && recording == null) {
-            padMenu(i);
+            openEditor(i);
             return;
         }
         if (recording != null) {
@@ -1047,22 +1059,32 @@ public class MainActivity extends Activity {
         handler.postDelayed(() -> soundPool.stop(stream), 15);
     }
 
-    private void padMenu(int i) {
+    // Opens the sound editor (waveform, edit and slice) for a pad
+    private void openEditor(int i) {
         if (recording != null || padSounds[i] == 0) return;
-        new AlertDialog.Builder(this)
-                .setTitle("Sound pad " + (i + 1))
-                .setItems(new String[]{"Record again", "Delete"}, (d, which) -> {
-                    if (recording != null || padSounds[i] == 0) return;
-                    if (which == 0) startRecording(i); else deletePad(i);
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+        stopGate(i);
+        Intent intent = new Intent(this, EditorActivity.class);
+        intent.putExtra(EditorActivity.EXTRA_PAD, i);
+        intent.putExtra(EditorActivity.EXTRA_PADS, PADS);
+        startActivityForResult(intent, EDIT_PAD);
+    }
+
+    // Back from the editor: pads may have new sounds (edited, sliced or deleted)
+    private void editorDone(Intent data) {
+        for (int i = 0; i < PADS; i++) loadPad(i);
+        editingPads = false;
+        showPads();
+        String message = data.getStringExtra(EditorActivity.EXTRA_MESSAGE);
+        if (message != null) Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+        int record = data.getIntExtra(EditorActivity.EXTRA_RECORD, -1);
+        if (record >= 0 && record < PADS && recording == null) startRecording(record);
     }
 
     private void deletePad(int i) {
         stopGate(i);
         if (padSounds[i] != 0) soundPool.unload(padSounds[i]);
         padSounds[i] = 0;
+        padWaves[i] = null;
         padFile(i).delete();
         showPads();
     }
@@ -1131,8 +1153,7 @@ public class MainActivity extends Activity {
         } else if (!saved) {
             Toast.makeText(this, "Couldn't save that sound. Please try again.", Toast.LENGTH_LONG).show();
         } else {
-            if (padSounds[rec.pad] != 0) soundPool.unload(padSounds[rec.pad]);
-            padSounds[rec.pad] = soundPool.load(padFile(rec.pad).getPath(), 1);
+            loadPad(rec.pad);
         }
         showPads();
     }
@@ -1364,6 +1385,10 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null) return;
+        if (requestCode == EDIT_PAD) {
+            editorDone(data);
+            return;
+        }
         if (requestCode != PICK_MUSIC && requestCode != PICK_SOUNDS) return;
 
         List<Uri> picked = new ArrayList<>();

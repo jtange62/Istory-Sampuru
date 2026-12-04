@@ -1,6 +1,9 @@
 package jp.luana.musicalchairs;
 
+import android.content.Context;
+
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -41,6 +44,55 @@ final class Samples {
             if (i >= out.length - fade) g *= (double) (out.length - 1 - i) / fade;
             long s = Math.round(pcm[start + i] * g);
             out[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, s));
+        }
+        return out;
+    }
+
+    /** Where pad i's sound is kept (pads/pad1.wav ...). */
+    static File padFile(Context context, int i) {
+        return new File(new File(context.getFilesDir(), "pads"), "pad" + (i + 1) + ".wav");
+    }
+
+    /** Reads a 16-bit WAV file saved by writeWav (mono). Returns null if it can't be read. */
+    static short[] readWav(File file) {
+        try (FileInputStream in = new FileInputStream(file)) {
+            byte[] bytes = new byte[(int) file.length()];
+            int got = 0;
+            while (got < bytes.length) {
+                int n = in.read(bytes, got, bytes.length - got);
+                if (n < 0) break;
+                got += n;
+            }
+            ByteBuffer b = ByteBuffer.wrap(bytes, 0, got).order(ByteOrder.LITTLE_ENDIAN);
+            if (got < 12) return null;
+            // Find the "data" part after the header
+            int at = 12;
+            while (at + 8 <= got) {
+                String id = new String(bytes, at, 4, StandardCharsets.US_ASCII);
+                int size = b.getInt(at + 4);
+                if (id.equals("data")) {
+                    int n = Math.max(0, Math.min(size, got - at - 8)) / 2;
+                    short[] pcm = new short[n];
+                    for (int i = 0; i < n; i++) pcm[i] = b.getShort(at + 8 + i * 2);
+                    return pcm;
+                }
+                at += 8 + size + (size & 1);
+            }
+        } catch (IOException | RuntimeException ignored) { }
+        return null;
+    }
+
+    static float[] toFloat(short[] pcm) {
+        float[] out = new float[pcm.length];
+        for (int i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768f;
+        return out;
+    }
+
+    static short[] toShort(float[] s, int from, int to) {
+        short[] out = new short[Math.max(0, to - from)];
+        for (int i = 0; i < out.length; i++) {
+            float v = Math.max(-1f, Math.min(1f, s[from + i]));
+            out[i] = (short) Math.round(v * 32767);
         }
         return out;
     }
