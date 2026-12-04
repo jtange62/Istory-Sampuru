@@ -16,7 +16,9 @@
       "index.html",
       "highlights.js",
       "pads.js",
+      "stock.js",
       "editor.js",
+      "library.js",
       "renderer.js",
       "assets/icon.png"
     ],

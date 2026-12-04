@@ -31,6 +31,7 @@ const Editor = (() => {
   let hover = null;                 // 'a', 'b' or a cut number when the pointer is over a marker
   let raf = 0;
   let built = false;
+  let keysActive = false;           // the last click was in the editor, so it gets the keyboard
 
   // ---------- Opening and closing ----------
 
@@ -49,9 +50,10 @@ const Editor = (() => {
     el('edTitle').textContent = o.title;
     el('editor').style.setProperty('--pad', o.color);
     el('editor').hidden = false;
-    document.body.style.overflow = 'hidden';
-    window.desktop.editorWindow(true);
+    el('edEmpty').hidden = true;
+    keysActive = true;
     refresh();
+    if (o.onChange) o.onChange();
   }
 
   function isOpen() {
@@ -62,11 +64,23 @@ const Editor = (() => {
   function close() {
     if (!opts) return;
     stop();
+    const o = opts;
     opts = null;
     samples = null;
+    keysActive = false;
     el('editor').hidden = true;
-    document.body.style.overflow = '';
-    window.desktop.editorWindow(false);
+    el('edEmpty').hidden = false;
+    if (o.onChange) o.onChange();
+  }
+
+  // Before showing a different sound: asks first if there are unsaved changes
+  async function confirmLeave() {
+    if (!opts || !changed) return true;
+    return window.desktop.confirmDiscard();
+  }
+
+  function padIndex() {
+    return opts ? opts.padIndex : -1;
   }
 
   async function cancel() {
@@ -114,6 +128,11 @@ const Editor = (() => {
       const o = opts;
       close();
       o.onDelete();
+    };
+    el('edKeep').onclick = async () => {
+      if (!opts) return;
+      const name = await opts.onKeep(Float32Array.from(samples), rate);
+      if (name) flash('Kept in My sounds as “' + name.replace(/\.wav$/, '') + '”', 2000);
     };
     el('edModeEdit').onclick = () => setMode('edit');
     el('edModeSlice').onclick = () => setMode('slice');
@@ -181,12 +200,19 @@ const Editor = (() => {
     over.addEventListener('pointermove', (e) => { if (drag && drag.what === 'overview') centreViewAt(e); });
     over.addEventListener('pointerup', () => { drag = null; });
 
-    document.addEventListener('keydown', onKey);
+    // The editor gets the keyboard after a click in it; a click anywhere else gives it back
+    document.addEventListener('pointerdown', (e) => { keysActive = !!opts && el('editor').contains(e.target); }, true);
     new ResizeObserver(() => { if (opts) draw(); }).observe(el('edWaveWrap'));
   }
 
+  // Returns true when the editor used the key
+  function handleKey(e) {
+    if (!opts || !keysActive || (e.target.tagName === 'INPUT' && e.target.type !== 'range')) return false;
+    const used = onKey(e);
+    return used !== false;
+  }
+
   function onKey(e) {
-    if (!opts || e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
     const ctrl = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
     if (e.code === 'Space') {
@@ -209,6 +235,8 @@ const Editor = (() => {
         e.preventDefault(); a = 0; b = samples.length; refresh();
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault(); edit('Cut out', cut);
+      } else {
+        return false;   // other keys (like 1-8 for the pads) are for the main window
       }
     } else if (mode === 'slice') {
       if (/^[1-8]$/.test(e.key) && !e.repeat) {
@@ -227,7 +255,11 @@ const Editor = (() => {
         e.preventDefault();
         sel = Math.max(0, Math.min(slices().length - 1, sel + (e.key === 'ArrowRight' ? 1 : -1)));
         syncSel(); play();
+      } else {
+        return false;
       }
+    } else {
+      return false;
     }
   }
 
@@ -1053,5 +1085,5 @@ const Editor = (() => {
     flash(msg, 2400);
   }
 
-  return { open, close, isOpen };
+  return { open, close, isOpen, confirmLeave, padIndex, handleKey };
 })();

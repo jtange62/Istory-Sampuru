@@ -15,13 +15,81 @@
     font-family: "Segoe UI", system-ui, sans-serif;
     transition: background-color 0.2s;
   }
-  #root {
-    display: flex;
-    flex-direction: column;
-    min-height: 100%;
-    padding: 28px 20px 20px;
-    max-width: 560px;
-    margin: 0 auto;
+  body { overflow: hidden; }
+  #app {
+    display: grid; grid-template-columns: 340px minmax(0, 1fr) 300px; gap: 14px;
+    height: 100vh; padding: 14px;
+  }
+  #app.no-library { grid-template-columns: 340px minmax(0, 1fr); }
+  #app.no-library #library { display: none; }
+  .panel { background: rgba(0, 0, 0, 0.22); border-radius: 12px; }
+  #game { display: flex; flex-direction: column; padding: 18px 18px 14px; overflow-y: auto; overflow-x: hidden; min-height: 0; }
+  #game > * { flex-shrink: 0; }
+  #game #big { min-height: 160px; }
+  #game #sub { font-size: 24px; }
+  #settingsBox { margin-top: 14px; }
+  #settingsBox summary { cursor: pointer; font-weight: bold; font-size: 16px; padding: 8px 0; text-align: center; border-radius: 6px; }
+  #settingsBox summary:hover { background: rgba(255, 255, 255, 0.08); }
+  #studio { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+  .studio-head { display: flex; align-items: center; gap: 12px; }
+  .studio-head h2 { margin: 0; font-size: 18px; white-space: nowrap; }
+  .studio-head .modes { margin: 0; }
+  .studio-head .modes button { flex: none; height: 36px; padding: 0 14px; font-size: 14px; }
+  .studio-head .gap { flex: 1; }
+  #libToggle { height: 36px; padding: 0 14px; font-size: 14px; background: rgba(255, 255, 255, 0.3); color: #fff; }
+  #libToggle.on { background: #fff; color: #222; }
+  #dock { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #edEmpty {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; text-align: center; opacity: 0.75; font-size: 15px; padding: 20px;
+  }
+  #edEmpty .big-icon { font-size: 54px; opacity: 0.5; }
+  #edEmpty .title { font-size: 20px; font-weight: bold; }
+  #edEmpty .tips { font-size: 13px; opacity: 0.7; margin-top: 10px; }
+  #library { display: flex; flex-direction: column; gap: 8px; padding: 14px; min-height: 0; }
+  #library h2 { margin: 0 0 2px; text-align: left; font-size: 17px; }
+  #libSearch {
+    height: 36px; border: none; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px;
+    background: rgba(255, 255, 255, 0.12); color: #fff; outline: none;
+  }
+  #libSearch:focus { background: rgba(255, 255, 255, 0.2); }
+  #libSearch::placeholder { color: rgba(255, 255, 255, 0.6); }
+  #libCats { display: flex; flex-wrap: wrap; gap: 5px; }
+  #libCats button { height: 28px; padding: 0 10px; font-size: 12.5px; border-radius: 14px; background: rgba(255, 255, 255, 0.12); color: #fff; }
+  #libCats button:hover { background: rgba(255, 255, 255, 0.24); }
+  #libCats button.on { background: #fff; color: #222; font-weight: bold; }
+  #libList { flex: 1; overflow-y: auto; min-height: 0; margin: 0 -6px; padding: 0 6px; }
+  .lib-group { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; opacity: 0.55; padding: 10px 4px 4px; }
+  .lib-item {
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px;
+    cursor: grab; font-size: 14px; user-select: none;
+  }
+  .lib-item:hover { background: rgba(255, 255, 255, 0.1); }
+  .lib-item.playing { background: rgba(255, 255, 255, 0.2); }
+  .lib-item .emoji { width: 24px; text-align: center; font-size: 17px; }
+  .lib-item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lib-item .len { font-size: 11.5px; opacity: 0.55; font-variant-numeric: tabular-nums; }
+  .lib-item .del { visibility: hidden; height: 24px; width: 24px; padding: 0; font-size: 13px; background: transparent; color: #fff; }
+  .lib-item:hover .del { visibility: visible; }
+  .lib-item .del:hover { background: rgba(255, 80, 80, 0.5); }
+  .lib-empty { font-size: 13px; opacity: 0.65; padding: 14px 6px; line-height: 1.5; }
+  #library.drop { outline: 3px dashed #fff; outline-offset: -4px; }
+  .lib-foot { display: flex; gap: 6px; }
+  .lib-foot button { height: 38px; font-size: 14px; }
+  #libImport { flex: 1; }
+  #libFolder { width: 44px; }
+  .lib-hint { font-size: 11.5px; opacity: 0.6; text-align: center; }
+  .pad .padEdit {
+    position: absolute; top: 4px; right: 4px; z-index: 2; width: 28px; height: 28px; border-radius: 6px;
+    display: none; align-items: center; justify-content: center; font-size: 15px; background: rgba(0, 0, 0, 0.35);
+  }
+  .pad:not(.empty):not(.rec):hover .padEdit { display: flex; }
+  .pad .padEdit:hover { background: rgba(0, 0, 0, 0.6); }
+  .pad.open { box-shadow: 0 0 0 3px #fff; }
+  .pad.drop { box-shadow: 0 0 0 4px #FFD54F; filter: brightness(1.2); }
+  .pad .padName {
+    position: absolute; left: 6px; bottom: 4px; right: 6px; z-index: 1; font-size: 11px; font-weight: normal;
+    opacity: 0.85; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
   }
   .center { text-align: center; }
   #big {
@@ -78,9 +146,9 @@
   #mySoundsRow { display: flex; align-items: center; gap: 8px; padding: 0 0 8px; font-size: 16px; }
   #mySoundsRow .name { flex: 1; }
   #mySoundsRow button { height: 40px; padding: 0 14px; font-size: 15px; }
-  #pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  #pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
   #padModeRow button { height: 40px; font-size: 15px; }
-  .pad { position: relative; overflow: hidden; height: 64px; font-size: 24px; font-weight: bold; color: #fff; touch-action: none; user-select: none; transition: filter 0.1s, transform 0.1s; }
+  .pad { position: relative; overflow: hidden; height: 92px; font-size: 30px; font-weight: bold; color: #fff; touch-action: none; user-select: none; transition: filter 0.1s, transform 0.1s; }
   .pad .padWave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .pad .padLabel { position: relative; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); pointer-events: none; }
   .pad.empty { background: rgba(255, 255, 255, 0.18); }
@@ -91,7 +159,7 @@
   #pads.editing .pad { outline: 3px dashed rgba(255, 255, 255, 0.85); outline-offset: -6px; }
   #editRow button { height: 40px; font-size: 15px; background: rgba(255, 255, 255, 0.3); color: #fff; }
   #editRow button:hover { background: rgba(255, 255, 255, 0.45); }
-  #padsHint { font-size: 13px; opacity: 0.8; padding-top: 6px; }
+  #padsHint { font-size: 13px; opacity: 0.75; text-align: center; margin-top: -2px; }
   #toast {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
     background: rgba(0, 0, 0, 0.8); padding: 10px 18px; border-radius: 20px;
@@ -102,10 +170,9 @@
   /* ---------- Sample editor ---------- */
   #editor {
     --pad: #E91E63;
-    position: fixed; inset: 0; z-index: 10;
+    flex: 1; min-height: 0;
     display: flex; flex-direction: column; gap: 10px;
-    padding: 14px 18px 16px;
-    background: #263238;
+    padding: 12px 14px 12px;
     user-select: none;
     overflow-y: auto;
   }
@@ -118,7 +185,8 @@
   #editor button.on { background: #fff; color: #222; }
   #editor button.primary { background: var(--pad); font-weight: bold; }
   #editor button.primary:hover:not(:disabled) { filter: brightness(1.15); background: var(--pad); }
-  .ed-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ed-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  #editor .ed-top > button { padding: 0 11px; }
   .ed-swatch { width: 18px; height: 18px; border-radius: 4px; background: var(--pad); }
   #edTitle { font-size: 20px; font-weight: bold; white-space: nowrap; }
   #edInfo { font-size: 14px; opacity: 0.65; margin-left: 6px; white-space: nowrap; }
@@ -167,10 +235,26 @@
   #editor .ed-chip.start { border-color: #fff; }
   #editor .ed-chip.gets:hover { filter: brightness(1.15); }
   #edSend { height: 54px; padding: 0 22px; font-size: 16px; }
+
+  /* ---------- Smaller screens (laptops) ---------- */
+  @media (max-width: 1400px) {
+    #app { grid-template-columns: 290px minmax(0, 1fr) 260px; gap: 10px; padding: 10px; }
+    #app.no-library { grid-template-columns: 290px minmax(0, 1fr); }
+  }
+  @media (max-height: 820px) {
+    .pad { height: 64px; font-size: 24px; }
+    #pads { gap: 8px; }
+    #padsHint { display: none; }
+    #game #big { min-height: 110px; font-size: 52px; }
+    #game #big.title { font-size: 40px; }
+    #studio { gap: 8px; }
+    #edWaveWrap { min-height: 140px; }
+  }
 </style>
 </head>
 <body>
-<div id="root">
+<div id="app">
+  <section id="game" class="panel">
   <div id="big" class="center"></div>
   <div id="sub" class="center"></div>
   <div id="song" class="center"></div>
@@ -185,15 +269,8 @@
     <button id="reset">Reset</button>
     <button id="pick">Choose music</button>
   </div>
-  <h2>Sound pads</h2>
-  <div class="modes" id="padModeRow">
-    <button id="padOneShot">▶ One-shot</button>
-    <button id="padHold">✋ Hold</button>
-  </div>
-  <div id="pads"></div>
-  <div class="row" id="editRow"><button id="editPads">✏️ Edit sounds</button></div>
-  <div id="padsHint" class="center"></div>
-  <h2>Settings</h2>
+    <details id="settingsBox">
+      <summary>⚙️ Settings</summary>
   <div class="modes">
     <button id="modeChairs">Musical chairs</button>
     <button id="modeSwitch">Switch songs</button>
@@ -218,8 +295,27 @@
       <button id="startResume">Where it left off</button>
     </div>
   </div>
-</div>
-<div id="toast"></div>
+    </details>
+  </section>
+  <section id="studio">
+    <div class="studio-head">
+      <h2>Sound pads</h2>
+      <div class="modes" id="padModeRow">
+    <button id="padOneShot">▶ One-shot</button>
+    <button id="padHold">✋ Hold</button>
+  </div>
+      <div class="gap"></div>
+      <button id="libToggle" title="Show or hide the sound library">📚 Library</button>
+    </div>
+    <div id="pads"></div>
+    <div id="padsHint"></div>
+    <div id="dock" class="panel">
+      <div id="edEmpty">
+        <div class="big-icon">〰</div>
+        <div class="title">Pick a pad to see and edit its sound</div>
+        <div>Click the <b>✎</b> on a pad, or right-click the pad.</div>
+        <div class="tips">Drag sounds from the library onto a pad · Drop audio files from Windows onto a pad · Keys 1–8 play the pads</div>
+      </div>
 <div id="editor" hidden>
   <div class="ed-top">
     <div class="ed-swatch"></div>
@@ -230,12 +326,13 @@
       <button id="edModeSlice" title="Cut the sound into pieces and put each on its own pad">✂ Slice</button>
     </div>
     <div class="ed-gap"></div>
-    <button id="edRecord" title="Record a new sound for this pad">🎙 Re-record</button>
+    <button id="edRecord" title="Record a new sound for this pad">🎙</button>
     <button id="edDelete" title="Delete this pad's sound">🗑</button>
     <div style="width: 6px"></div>
     <button id="edUndo" title="Undo (Ctrl+Z)">↶</button>
     <button id="edRedo" title="Redo (Ctrl+Y)">↷</button>
-    <button id="edCancel" title="Close without saving (Esc)">Cancel</button>
+    <button id="edKeep" title="Keep a copy of this sound in My sounds">⭐ Keep</button>
+    <button id="edCancel" title="Close the editor (Esc)">✕ Close</button>
     <button id="edSave" class="primary" title="Save (Ctrl+S)">✓ Save</button>
   </div>
   <div id="edWaveWrap">
@@ -336,9 +433,26 @@
     <div class="ed-help">Click a slice to hear it (or keys 1–8, ← →). Double-click the wave to add a slice line, drag a line to move it, right-click a line to remove it. Press S during “Play all” to slice in time with the sound.</div>
   </div>
 </div>
+    </div>
+  </section>
+  <aside id="library" class="panel">
+    <h2>📚 Sound library</h2>
+    <input id="libSearch" type="search" placeholder="🔍 Search sounds…" spellcheck="false">
+    <div id="libCats"></div>
+    <div id="libList"></div>
+    <div class="lib-foot">
+      <button id="libImport" title="Copy sound files into My sounds">＋ Add my sounds…</button>
+      <button id="libFolder" title="Open the My sounds folder">📁</button>
+    </div>
+    <div class="lib-hint">Click to hear · Drag onto a pad · Double-click to put it on the next empty pad</div>
+  </aside>
+</div>
+<div id="toast"></div>
 <script src="highlights.js"></script>
 <script src="pads.js"></script>
+<script src="stock.js"></script>
 <script src="editor.js"></script>
+<script src="library.js"></script>
 <script src="renderer.js"></script>
 </body>
 </html>

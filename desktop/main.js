@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, screen } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, screen, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -7,11 +7,13 @@ let win;
 let blockerId = null;
 
 function createWindow() {
+  // A big window on the desktop: game on the left, pads and editor in the middle, library on the right
+  const area = screen.getPrimaryDisplay().workAreaSize;
   win = new BrowserWindow({
-    width: 480,
-    height: 820,
-    minWidth: 360,
-    minHeight: 600,
+    width: Math.min(1600, Math.round(area.width * 0.92)),
+    height: Math.min(1000, Math.round(area.height * 0.92)),
+    minWidth: 1000,
+    minHeight: 660,
     backgroundColor: '#37474F',
     autoHideMenuBar: true,
     icon: path.join(__dirname, 'assets', 'icon.png'),
@@ -117,24 +119,56 @@ ipcMain.handle('confirm-discard', async () => {
   return result.response === 0;
 });
 
-// The sound editor wants a wide window; it goes back to how it was afterwards
-let boundsBeforeEditor = null;
-ipcMain.on('editor-window', (_e, on) => {
-  if (!win || win.isMaximized() || win.isFullScreen()) return;
-  if (on && !boundsBeforeEditor) {
-    const b = win.getBounds();
-    const area = screen.getDisplayMatching(b).workArea;
-    const width = Math.min(area.width, Math.max(b.width, 1000));
-    const height = Math.min(area.height, Math.max(b.height, 700));
-    if (width === b.width && height === b.height) return;
-    boundsBeforeEditor = b;
-    const x = Math.max(area.x, Math.min(b.x - Math.round((width - b.width) / 2), area.x + area.width - width));
-    const y = Math.max(area.y, Math.min(b.y, area.y + area.height - height));
-    win.setBounds({ x, y, width, height }, true);
-  } else if (!on && boundsBeforeEditor) {
-    win.setBounds(boundsBeforeEditor, true);
-    boundsBeforeEditor = null;
+// The sound library's own sounds ("My sounds") live in the library folder in the app's settings folder
+const libraryDir = () => path.join(app.getPath('userData'), 'library');
+const AUDIO = ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'oga', 'opus', 'flac', 'webm'];
+function libraryFile(name) {
+  const base = path.basename(String(name));
+  if (!base || base !== String(name)) throw new Error('Bad sound name');
+  return path.join(libraryDir(), base);
+}
+// A file name not used yet in the library: "Clap.wav", "Clap (2).wav"...
+async function freeName(name) {
+  const ext = path.extname(name);
+  const stem = path.basename(name, ext).replace(/[<>:"/\|?*]/g, '').trim() || 'Sound';
+  for (let k = 1; ; k++) {
+    const candidate = stem + (k > 1 ? ` (${k})` : '') + ext;
+    try { await fs.promises.access(path.join(libraryDir(), candidate)); } catch { return candidate; }
   }
+}
+ipcMain.handle('library-list', async () => {
+  try {
+    const names = await fs.promises.readdir(libraryDir());
+    return names.filter((n) => AUDIO.includes(path.extname(n).slice(1).toLowerCase())).sort((x, y) => x.localeCompare(y));
+  } catch { return []; }
+});
+ipcMain.handle('library-import', async () => {
+  const result = await dialog.showOpenDialog(win, {
+    title: 'Add sounds to the library',
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Audio', extensions: AUDIO }, { name: 'All files', extensions: ['*'] }],
+  });
+  if (result.canceled) return [];
+  await fs.promises.mkdir(libraryDir(), { recursive: true });
+  const added = [];
+  for (const p of result.filePaths) {
+    const name = await freeName(path.basename(p));
+    await fs.promises.copyFile(p, path.join(libraryDir(), name));
+    added.push(name);
+  }
+  return added;
+});
+ipcMain.handle('library-save', async (_e, name, bytes) => {
+  await fs.promises.mkdir(libraryDir(), { recursive: true });
+  const free = await freeName(String(name));
+  await fs.promises.writeFile(path.join(libraryDir(), free), Buffer.from(bytes));
+  return free;
+});
+ipcMain.handle('library-read', (_e, name) => fs.promises.readFile(libraryFile(name)));
+ipcMain.handle('library-delete', (_e, name) => fs.promises.rm(libraryFile(name), { force: true }));
+ipcMain.handle('library-open-folder', async () => {
+  await fs.promises.mkdir(libraryDir(), { recursive: true });
+  shell.openPath(libraryDir());
 });
 
 ipcMain.handle('file-url', (_e, p) => pathToFileURL(p).href);

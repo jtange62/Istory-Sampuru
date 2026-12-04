@@ -95,6 +95,22 @@ function stepper(label, get, set, min, max, step) {
 
 let minRow, maxRow, restRow, pauseRow;
 
+// The desktop layout: library on/off, settings open/closed (both remembered)
+function buildLayout() {
+  const showLibrary = (on) => {
+    $('app').classList.toggle('no-library', !on);
+    $('libToggle').classList.toggle('on', on);
+    localStorage.setItem('libraryOpen', JSON.stringify(on));
+    showPads();
+  };
+  showLibrary(loadSetting('libraryOpen', true));
+  $('libToggle').onclick = () => showLibrary($('app').classList.contains('no-library'));
+  const box = $('settingsBox');
+  box.open = loadSetting('settingsOpen', true);
+  box.addEventListener('toggle', () => localStorage.setItem('settingsOpen', JSON.stringify(box.open)));
+  Library.init({ ctx: padAudio, onUse: useOnEmptyPad, toast });
+}
+
 function buildUi() {
   minRow = stepper('', () => minPlay, (v) => { minPlay = v; }, 3, 300, 1);
   maxRow = stepper('', () => maxPlay, (v) => { maxPlay = v; }, 3, 300, 1);
@@ -151,7 +167,7 @@ function buildUi() {
     if (e.target.tagName === 'BUTTON') e.preventDefault();
   });
   document.addEventListener('keydown', (e) => {
-    if (Editor.isOpen()) return;  // the sound editor has its own keys
+    if (Editor.handleKey(e)) return;  // the sound editor uses the keys after a click in it
     if (e.repeat || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (e.code === 'Space') {
       e.preventDefault();
@@ -162,7 +178,6 @@ function buildUi() {
     }
   });
   document.addEventListener('keyup', (e) => {
-    if (Editor.isOpen()) return;
     if (/^[1-8]$/.test(e.key)) padUp(+e.key - 1);
   });
 
@@ -547,7 +562,7 @@ function resetToDefaults() {
   Editor.close();
   for (let i = 0; i < Pads.COUNT; i++) stopGate(i);
   pads = [];
-  editingPads = false;
+  padNames = [];
   window.desktop.padsClear();
   showPads();
   showMode();
@@ -560,7 +575,7 @@ function resetToDefaults() {
 const PAD_COLORS = ['#E91E63', '#8E24AA', '#3949AB', '#039BE5', '#00897B', '#7CB342', '#FB8C00', '#6D4C41'];
 let pads = [];          // AudioBuffer for each pad, undefined while the pad is empty
 let recording = null;   // the pad being recorded: { pad, starting, stream, recorder, started, saving, cancelled }
-let editingPads = false;  // "Edit sounds" is on: a tap opens the sound editor instead of playing it
+let padNames = loadSetting('padNames', []);  // what each pad's sound is called, shown on the pad
 let padWavesDrawn = [];   // which sound each pad's little waveform was drawn from
 let gateSounds = [];      // the sound playing on each gate pad while it is held
 let padCtx = null;
@@ -576,10 +591,27 @@ function buildPads() {
   for (let i = 0; i < Pads.COUNT; i++) {
     const b = document.createElement('button');
     b.className = 'pad';
-    b.innerHTML = '<canvas class="padWave"></canvas><span class="padLabel"></span>';
+    b.innerHTML = '<canvas class="padWave"></canvas><span class="padLabel"></span>'
+      + '<span class="padEdit" title="See and edit this sound">✎</span><span class="padName"></span>';
     // Sounds play the moment the pad is pressed (and gate pads stop when it's let go)
     b.addEventListener('pointerdown', (e) => {
-      if (e.button === 0) padDown(i);
+      if (e.button !== 0) return;
+      if (e.target.closest('.padEdit')) { editPad(i); return; }
+      padDown(i);
+    });
+    // Sounds dragged from the library, or sound files from Windows, go onto the pad
+    b.addEventListener('dragover', (e) => {
+      const types = e.dataTransfer.types;
+      if (!types.includes(Library.DRAG_TYPE) && !types.includes('Files')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      b.classList.add('drop');
+    });
+    b.addEventListener('dragleave', () => b.classList.remove('drop'));
+    b.addEventListener('drop', (e) => {
+      b.classList.remove('drop');
+      e.preventDefault();
+      dropOnPad(i, e.dataTransfer);
     });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => padUp(i));
     // Right-click opens the sound editor
@@ -589,10 +621,6 @@ function buildPads() {
     });
     grid.append(b);
   }
-  $('editPads').onclick = () => {
-    editingPads = !editingPads;
-    showPads();
-  };
   window.addEventListener('resize', showPads);  // redraw the little waveforms at the new size
   $('padOneShot').onclick = () => setPadMode('oneshot');
   $('padHold').onclick = () => setPadMode('gate');
@@ -616,24 +644,93 @@ function showPads() {
       ? (rec.starting ? '…' : rec.saving ? 'Saving…' : '● ' + Math.floor((Date.now() - rec.started) / 1000) + 's')
       : pads[i] ? String(i + 1) : '🎙';
     drawPadWave(b.querySelector('.padWave'), i, rec ? null : pads[i]);
+    b.querySelector('.padName').textContent = !rec && pads[i] ? (padNames[i] || '') : '';
+    b.classList.toggle('open', Editor.padIndex() === i);
   });
   $('padOneShot').classList.toggle('on', padMode !== 'gate');
   $('padHold').classList.toggle('on', padMode === 'gate');
-  $('pads').classList.toggle('editing', editingPads);
-  $('editPads').textContent = editingPads ? '✓ Done editing' : '✏️ Edit sounds';
-  $('padsHint').textContent = editingPads
-    ? 'Tap a pad to see its waveform and edit it, record it again or delete it.'
-    : 'Tap 🎙 to record, tap again to stop. Right-click a pad to edit its sound. '
-      + (padMode === 'gate' ? 'Pads play only while you hold them.' : 'A tap plays the whole sound.')
-      + ' Keys 1–8 play the pads.';
+  $('padsHint').textContent = 'Click 🎙 to record (click again to stop) or drag a sound from the library onto a pad. '
+    + (padMode === 'gate' ? 'Pads play only while held.' : 'A click plays the whole sound.')
+    + ' Keys 1–8 play the pads.';
+}
+
+function setPadName(i, name) {
+  padNames[i] = name || '';
+  localStorage.setItem('padNames', JSON.stringify(padNames));
+}
+
+// A sound dropped on a pad: from the library, or a sound file from Windows
+async function dropOnPad(i, data) {
+  try {
+    const ref = data.getData(Library.DRAG_TYPE);
+    if (ref) {
+      const sound = await Library.load(JSON.parse(ref));
+      await putSoundOnPad(i, sound.buffer, sound.name);
+    } else if (data.files.length) {
+      const f = data.files[0];
+      const decoded = await padAudio().decodeAudioData(await f.arrayBuffer());
+      await putSoundOnPad(i, decoded, f.name.replace(/\.[^.]+$/, ''));
+    }
+  } catch (e) {
+    console.error('Dropped sound', e);
+    toast("Couldn't use that sound. Try a different file.", 3000);
+  }
+}
+
+// Double-click in the library: the sound goes on the next empty pad
+async function useOnEmptyPad(ref) {
+  const i = pads.findIndex((p, k) => k < Pads.COUNT && !p);
+  const free = i >= 0 ? i : (pads.length < Pads.COUNT ? pads.length : -1);
+  if (free < 0) { toast('All pads have sounds — drag the sound onto the pad to replace.', 3000); return; }
+  try {
+    const sound = await Library.load(ref);
+    await putSoundOnPad(free, sound.buffer, sound.name);
+  } catch (e) {
+    console.error('Library sound', e);
+    toast("Couldn't use that sound.", 3000);
+  }
+}
+
+// Puts a sound on a pad (asking first if it would replace one), and saves it
+async function putSoundOnPad(i, buffer, name) {
+  if (recording) return;
+  if (pads[i]) {
+    const ok = await window.desktop.confirm(`Replace the sound on pad ${i + 1}?`,
+      `Pad ${i + 1}${padNames[i] ? ' (“' + padNames[i] + '”)' : ''} will play “${name}” instead.`, 'Replace');
+    if (!ok) return;
+  }
+  const editing = Editor.padIndex() === i;
+  if (editing) {
+    if (!(await Editor.confirmLeave())) return;
+    Editor.close();
+  }
+  let samples = toMono(buffer);
+  const max = 30 * buffer.sampleRate;
+  if (samples.length > max) {
+    samples = samples.slice(0, max);
+    toast('That sound was long, so the pad keeps its first 30 seconds.', 3500);
+  }
+  const ctx = padAudio();
+  const buf = ctx.createBuffer(1, samples.length, buffer.sampleRate);
+  buf.copyToChannel(samples, 0);
+  stopGate(i);
+  pads[i] = buf;
+  setPadName(i, name);
+  showPads();
+  const b = $('pads').children[i];
+  b.classList.add('hit');
+  setTimeout(() => b.classList.remove('hit'), 200);
+  try {
+    await window.desktop.padSave(i, Pads.wav(samples, buffer.sampleRate));
+  } catch (e) {
+    console.error('Saving pad', e);
+    toast("Couldn't save that sound. Please try again.", 3000);
+  }
+  if (editing) editPad(i);
 }
 
 // A pad (or number key) pressed: open its menu while editing, else play / record / stop recording
 function padDown(i) {
-  if (editingPads && pads[i] && !recording) {
-    editPad(i);
-    return;
-  }
   if (recording) {
     if (recording.pad === i) stopRecording();
     return;
@@ -704,17 +801,20 @@ function drawPadWave(c, i, buf) {
 function deletePad(i) {
   stopGate(i);
   pads[i] = undefined;
+  setPadName(i, '');
   window.desktop.padDelete(i);
   showPads();
 }
 
-// Opens the sound editor for a pad; saving replaces the pad's sound
-function editPad(i) {
-  if (!pads[i]) return;
+// Shows a pad's sound in the sound editor; saving replaces the pad's sound
+async function editPad(i) {
+  if (!pads[i] || recording || Editor.padIndex() === i) return;
+  if (!(await Editor.confirmLeave())) return;
+  Editor.close();
   stopGate(i);
   const buf = pads[i];
   Editor.open({
-    title: `Sound pad ${i + 1}`,
+    title: `Pad ${i + 1}` + (padNames[i] ? ' · ' + padNames[i] : ''),
     color: PAD_COLORS[i],
     ctx: padAudio,
     samples: toMono(buf),
@@ -725,6 +825,19 @@ function editPad(i) {
     onSlices: (start, sounds) => putSlicesOnPads(start, sounds, buf.sampleRate),
     onRecord: () => { if (!recording) startRecording(i); },
     onDelete: () => deletePad(i),
+    onChange: showPads,
+    onKeep: async (samples, rate) => {
+      const name = (padNames[i] || `Pad ${i + 1} sound`) + '.wav';
+      try {
+        const saved = await window.desktop.librarySave(name, Pads.wav(samples, rate));
+        await Library.refreshMine();
+        return saved;
+      } catch (e) {
+        console.error('Keeping sound', e);
+        toast("Couldn't keep that sound. Please try again.", 3000);
+        return null;
+      }
+    },
     onSave: async (samples) => {
       if (!samples.length) {
         toast('That sound was empty, so it was not saved.');
@@ -735,6 +848,7 @@ function editPad(i) {
       edited.copyToChannel(samples, 0);
       pads[i] = edited;
       showPads();
+      editPad(i);   // keep showing it in the editor
       try {
         await window.desktop.padSave(i, Pads.wav(samples, buf.sampleRate));
         toast('Sound saved');
@@ -755,8 +869,8 @@ async function putSlicesOnPads(start, sounds, rate) {
     const buf = ctx.createBuffer(1, s.length, rate);
     buf.copyToChannel(s, 0);
     pads[p] = buf;
+    setPadName(p, 'Slice ' + (k + 1));
   });
-  editingPads = false;
   showPads();
   // Flash the pads that got slices
   sounds.forEach((_, k) => {
@@ -831,6 +945,7 @@ async function finishRecording(rec, chunks) {
       const buf = ctx.createBuffer(1, sound.length, decoded.sampleRate);
       buf.copyToChannel(sound, 0);
       pads[rec.pad] = buf;
+      setPadName(rec.pad, 'Recording');
       await window.desktop.padSave(rec.pad, Pads.wav(sound, decoded.sampleRate));
       if (rec.cancelled) window.desktop.padDelete(rec.pad);  // reset while saving
     }
@@ -1126,6 +1241,7 @@ function songTitle(path) {
 
 songs = loadSetting('songs', []);
 buildUi();
+buildLayout();
 updateUi();
 if (songs.length > 0) preparePlayer(0).then(updateUi);
 if (mode === 'switch' && startAt === 'catchy') findCatchyParts();

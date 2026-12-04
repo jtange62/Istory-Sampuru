@@ -14,5 +14,10 @@ contextBridge.exposeInMainWorld('desktop', {
   confirmDeletePad: (name) => ipcRenderer.invoke('confirm-delete-pad', name),
   confirm: (message, detail, ok) => ipcRenderer.invoke('confirm', message, detail, ok),
   confirmDiscard: () => ipcRenderer.invoke('confirm-discard'),
-  editorWindow: (on) => ipcRenderer.send('editor-window', on),
+  libraryList: () => ipcRenderer.invoke('library-list'),
+  libraryImport: () => ipcRenderer.invoke('library-import'),
+  librarySave: (name, bytes) => ipcRenderer.invoke('library-save', name, bytes),
+  libraryRead: (name) => ipcRenderer.invoke('library-read', name),
+  libraryDelete: (name) => ipcRenderer.invoke('library-delete', name),
+  libraryOpenFolder: () => ipcRenderer.invoke('library-open-folder'),
 });
