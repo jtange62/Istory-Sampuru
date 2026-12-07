@@ -25,7 +25,9 @@
   .panel { background: rgba(0, 0, 0, 0.22); border-radius: 12px; }
   #game { display: flex; flex-direction: column; padding: 18px 18px 14px; overflow-y: auto; overflow-x: hidden; min-height: 0; }
   #game > * { flex-shrink: 0; }
-  #game #big { min-height: 160px; }
+  /* The big words keep the same box whatever they say; long song names shrink to fit it */
+  #game #big { flex: none; height: 190px; min-height: 0; overflow: hidden; }
+  #game #song { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #game #sub { font-size: 24px; }
   #settingsBox { margin-top: 14px; }
   #settingsBox summary { cursor: pointer; font-weight: bold; font-size: 16px; padding: 8px 0; text-align: center; border-radius: 6px; }
@@ -245,7 +247,7 @@
     .pad { height: 64px; font-size: 24px; }
     #pads { gap: 8px; }
     #padsHint { display: none; }
-    #game #big { min-height: 110px; font-size: 52px; }
+    #game #big { height: 130px; font-size: 52px; }
     #game #big.title { font-size: 40px; }
     #studio { gap: 8px; }
     #edWaveWrap { min-height: 140px; }

@@ -112,6 +112,7 @@ function buildLayout() {
 }
 
 function buildUi() {
+  window.addEventListener('resize', fitBigText);
   minRow = stepper('', () => minPlay, (v) => { minPlay = v; }, 3, 300, 1);
   maxRow = stepper('', () => maxPlay, (v) => { maxPlay = v; }, 3, 300, 1);
   restRow = stepper('Stop time before restart', () => restTime, (v) => { restTime = v; }, 1, 120, 1);
@@ -297,6 +298,22 @@ function autoNext() {
   return mode === 'switch' || autoRestart;
 }
 
+// Shrinks the big words (like a long song name) until they fit their box
+function fitBigText() {
+  bigText.style.fontSize = '';
+  let size = parseFloat(getComputedStyle(bigText).fontSize);
+  const range = document.createRange();
+  range.selectNodeContents(bigText);
+  const fits = () => {
+    const r = range.getBoundingClientRect();
+    return r.height <= bigText.clientHeight - 4 && r.width <= bigText.clientWidth + 1;
+  };
+  while (size > 14 && !fits()) {
+    size -= 2;
+    bigText.style.fontSize = size + 'px';
+  }
+}
+
 function updateUi() {
   window.desktop.keepAwake(state === 'PLAYING' || state === 'STOPPED');
   let bg;
@@ -336,6 +353,7 @@ function updateUi() {
       mainButton.textContent = 'Start';
   }
   document.body.style.backgroundColor = bg;
+  fitBigText();
   songText.textContent = songs.length === 0 ? 'No music chosen'
     : '♪ ' + songName(songs[songIndex]) + (songs.length > 1
       ? '  (' + (songIndex + 1) + '/' + songs.length + ')' : '');
