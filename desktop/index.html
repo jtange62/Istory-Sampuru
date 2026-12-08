@@ -118,7 +118,10 @@
     cursor: pointer;
   }
   button:hover { background: #fff; }
-  #main { width: 100%; height: 96px; font-size: 30px; }
+  #mainRow { display: flex; gap: 8px; }
+  #main { flex: 2; min-width: 0; height: 96px; font-size: 30px; }
+  #stopPause { flex: 1; min-width: 0; height: 96px; font-size: 22px; }
+  #stopPause[hidden] { display: none; }
   .row { display: flex; gap: 8px; margin-top: 8px; }
   .row button { flex: 1; height: 64px; font-size: 18px; }
   h2 { font-size: 16px; text-align: center; margin: 20px 0 4px; }
@@ -266,7 +269,10 @@
     <button id="mark">📍 Start this song here</button>
     <button id="unmark">Undo</button>
   </div>
-  <button id="main">Start</button>
+  <div id="mainRow">
+    <button id="main">Start</button>
+    <button id="stopPause" hidden>⏸ Pause</button>
+  </div>
   <div class="row">
     <button id="reset">Reset</button>
     <button id="pick">Choose music</button>

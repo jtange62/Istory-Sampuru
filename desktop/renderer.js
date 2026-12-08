@@ -12,6 +12,7 @@ const songText = $('song');
 const seekBar = $('seek');
 const timeText = $('time');
 const mainButton = $('main');
+const stopPauseButton = $('stopPause');
 
 const audio = new Audio();
 let songs = [];        // file paths
@@ -149,6 +150,7 @@ function buildUi() {
   $('unmark').onclick = unmarkSpot;
 
   mainButton.onclick = onMainButton;
+  stopPauseButton.onclick = onStopPause;
   $('reset').onclick = async () => {
     if (await window.desktop.confirmReset()) resetToDefaults();
   };
@@ -173,6 +175,9 @@ function buildUi() {
     if (e.code === 'Space') {
       e.preventDefault();
       onMainButton();
+    } else if (e.key === 'p' || e.key === 'P') {
+      e.preventDefault();
+      onStopPause();
     } else if (/^[1-8]$/.test(e.key)) {
       e.preventDefault();
       padDown(+e.key - 1);
@@ -342,8 +347,14 @@ function updateUi() {
     case 'PAUSED':
       bg = COLOR_PAUSE;
       bigText.textContent = 'Paused';
-      subText.textContent = '';
-      mainButton.textContent = 'Resume';
+      if (pausedFrom === 'STOPPED' && autoNext()) {
+        // Paused during the automatic stop: start the music now, or let the countdown carry on
+        subText.textContent = (mode === 'switch' ? 'Next song in ' : 'Music in ') + countdown + ' (paused)';
+        mainButton.textContent = 'Play now';
+      } else {
+        subText.textContent = '';
+        mainButton.textContent = 'Resume';
+      }
       break;
     default:
       bg = COLOR_IDLE;
@@ -352,6 +363,10 @@ function updateUi() {
         : mode === 'switch' && songs.length < 2 ? 'Choose 2 or more songs' : '';
       mainButton.textContent = 'Start';
   }
+  const autoStop = autoNext() && (state === 'STOPPED'
+    || (state === 'PAUSED' && pausedFrom === 'STOPPED'));
+  stopPauseButton.hidden = !autoStop;
+  stopPauseButton.textContent = state === 'PAUSED' ? '▶ Resume' : '⏸ Pause';
   document.body.style.backgroundColor = bg;
   fitBigText();
   songText.textContent = songs.length === 0 ? 'No music chosen'
@@ -391,9 +406,24 @@ function onMainButton() {
   switch (state) {
     case 'IDLE': startPlaying(); break;
     case 'PLAYING': pauseGame(); break;
-    case 'PAUSED': resumeGame(); break;
+    case 'PAUSED':
+      if (pausedFrom === 'STOPPED' && autoNext()) {
+        // "Play now" while the automatic stop is paused
+        state = 'STOPPED';
+        startPlaying();
+      } else {
+        resumeGame();
+      }
+      break;
     case 'STOPPED': startPlaying(); break;
   }
+}
+
+// The small Pause button during the automatic stop: holds the countdown without starting the music
+function onStopPause() {
+  if (stopPauseButton.hidden) return;
+  if (state === 'STOPPED') pauseGame();
+  else if (state === 'PAUSED') resumeGame();
 }
 
 async function startPlaying() {
